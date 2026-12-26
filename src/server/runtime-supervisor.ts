@@ -51,7 +51,7 @@ export interface McpSupervisorOptions {
   readonly args: readonly string[];
   readonly host: string;
   readonly port: number;
-  readonly bearerToken: string;
+  readonly bearerToken?: string;
   readonly instanceId: string;
   readonly source: SourceIdentity;
   readonly incidents: { directory: string; retention: IncidentRetention };
@@ -176,6 +176,10 @@ export async function startMcpSupervisor(options: McpSupervisorOptions) {
     allowedHosts: ["127.0.0.1", "localhost", "[::1]", "wrw3rk.enzonic.dev"],
   });
   app.use((request, response, next) => {
+    if (request.method === "OPTIONS" || !options.bearerToken) {
+      next();
+      return;
+    }
     const authorization = request.headers.authorization;
     const supplied = typeof authorization === "string" && authorization.startsWith("Bearer ")
       ? authorization.slice(7)
