@@ -42,7 +42,7 @@ export function parseHostOptions(args: readonly string[] = process.argv.slice(2)
       "trace-retention-days": { type: "string", default: String(DEFAULT_INCIDENT_RETENTION.days) },
       "trace-max-bytes": { type: "string", default: String(DEFAULT_INCIDENT_RETENTION.maxBytes) },
       "instance-id": { type: "string", default: "minecraft" },
-      "listen-host": { type: "string", default: "127.0.0.1" },
+      "listen-host": { type: "string", default: "0.0.0.0" },
       "listen-port": { type: "string", default: "25575" },
       "minecraft-host": { type: "string", default: "127.0.0.1" },
       "minecraft-port": { type: "string", default: "25566" },
