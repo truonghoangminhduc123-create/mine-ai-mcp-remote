@@ -88,7 +88,6 @@ export async function startMcpSupervisor(options: McpSupervisorOptions) {
   let child: ChildProcess | null = null;
   const pending = new Set<PendingRequest>();
   let activity: RuntimeActivity | null = null;
-  let heartbeat: Extract<z.infer<typeof runtimeMessageSchema>, { kind: "heartbeat" }> | null = null;
   const recorder = new IncidentRecorder(
     { instanceId: options.instanceId, source: options.source },
     (capture) =>
@@ -272,7 +271,6 @@ export async function startMcpSupervisor(options: McpSupervisorOptions) {
     recorder.record(event.kind, event);
     if (event.kind === "heartbeat") {
       lastHeartbeat = performance.now();
-      heartbeat = event;
     }
     if (event.kind === "ready") state = { kind: "ready", port: event.port };
   });
