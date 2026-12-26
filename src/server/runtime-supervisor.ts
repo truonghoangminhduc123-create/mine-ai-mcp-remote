@@ -193,6 +193,10 @@ export async function startMcpSupervisor(options: McpSupervisorOptions) {
     next();
   });
   app.use((request, response) => {
+    if (request.path === "/diagnostics/runtime") {
+      response.status(404).json({ error: "Not found" });
+      return;
+    }
     const parsed = envelopeSchema.safeParse(request.body);
     const envelope = parsed.success ? parsed.data : null;
     if (state.kind !== "ready") {
