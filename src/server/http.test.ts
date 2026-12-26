@@ -74,6 +74,9 @@ test("HTTP boundary rejects foreign origins and invalid sessions and reports dis
   assert.equal((await fetch(`${url}/health`, {
     headers: { origin: "http://localhost:1234" },
   })).status, 200);
+  assert.equal((await fetch(`${url}/health`, {
+    headers: { origin: "https://wrw3rk.enzonic.dev" },
+  })).status, 200);
   for (const method of ["GET", "POST", "DELETE"]) {
     assert.equal((await fetch(`${url}/mcp`, { method })).status, 400);
     assert.equal((await fetch(`${url}/mcp`, {
