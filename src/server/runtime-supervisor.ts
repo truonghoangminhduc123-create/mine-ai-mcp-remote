@@ -1,4 +1,5 @@
 import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
+import { timingSafeEqual } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer, request as httpRequest, type ClientRequest, type ServerResponse } from "node:http";
 import { z } from "zod";
@@ -50,6 +51,7 @@ export interface McpSupervisorOptions {
   readonly args: readonly string[];
   readonly host: string;
   readonly port: number;
+  readonly bearerToken: string;
   readonly instanceId: string;
   readonly source: SourceIdentity;
   readonly incidents: { directory: string; retention: IncidentRetention };
@@ -169,12 +171,25 @@ export async function startMcpSupervisor(options: McpSupervisorOptions) {
     notices.stderr(`[minecraft-supervisor] ${JSON.stringify(failure)}`);
   };
 
-  const app = createMcpExpressApp({ host: options.host, allowedHosts: ["127.0.0.1", "localhost", "[::1]"] });
-  app.use((request, response) => {
-    if (request.method === "GET" && request.path === "/diagnostics/runtime") {
-      response.json({ state: state.kind, heartbeatAgeMs: performance.now() - lastHeartbeat, activity, heartbeat });
+  const app = createMcpExpressApp({
+    host: options.host,
+    allowedHosts: ["127.0.0.1", "localhost", "[::1]", "wrw3rk.enzonic.dev"],
+  });
+  app.use((request, response, next) => {
+    const authorization = request.headers.authorization;
+    const supplied = typeof authorization === "string" && authorization.startsWith("Bearer ")
+      ? authorization.slice(7)
+      : "";
+    const expected = Buffer.from(options.bearerToken, "utf8");
+    const actual = Buffer.from(supplied, "utf8");
+    if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+      response.setHeader("www-authenticate", "Bearer");
+      response.status(401).json({ error: "Unauthorized" });
       return;
     }
+    next();
+  });
+  app.use((request, response) => {
     const parsed = envelopeSchema.safeParse(request.body);
     const envelope = parsed.success ? parsed.data : null;
     if (state.kind !== "ready") {
