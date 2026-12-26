@@ -23,6 +23,10 @@ export async function startHost(
   source: SourceIdentity = { kind: "unavailable", reason: "No source identity supplied by the host caller." },
   configuration = parseHostOptions(),
 ): Promise<Host> {
+  const bearerToken = process.env.MINE_AI_MCP_BEARER_TOKEN?.trim();
+  if (!bearerToken || bearerToken === "enter-bearer-here") {
+    throw new Error("Set MINE_AI_MCP_BEARER_TOKEN to a private, non-placeholder secret before starting the remote MCP host.");
+  }
   const bootstrap: RuntimeBootstrap = { source, configuration };
   // Use the sibling in this installation, both from TypeScript and built JS.
   const runtimeFile = new URL(
@@ -34,6 +38,7 @@ export async function startHost(
     args: [...process.execArgv, fileURLToPath(runtimeFile), JSON.stringify(bootstrap)],
     host: configuration.listenHost,
     port: configuration.listenPort,
+    bearerToken,
     instanceId: configuration.instanceId,
     source,
     incidents: {
