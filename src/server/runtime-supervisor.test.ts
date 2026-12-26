@@ -39,7 +39,7 @@ const args = [
  * `launch` replaces the child command, for the case where the runtime cannot
  * start at all.
  */
-async function supervised(instanceId: string, launch?: (directory: string) => { executable: string; args: string[] }) {
+async function supervised(instanceId: string, launch?: (directory: string) => { executable: string; args: string[] }, bearerToken?: string) {
   const directory = await mkdtemp(path.join(os.tmpdir(), `mcp-watchdog-${instanceId}-`));
   const child = launch?.(directory) ?? { executable, args };
   const failures: string[] = [];
@@ -47,6 +47,7 @@ async function supervised(instanceId: string, launch?: (directory: string) => { 
     ...child,
     host: "127.0.0.1",
     port: 0,
+    bearerToken,
     instanceId,
     source: { kind: "unavailable", reason: "test fixture" },
     incidents: { directory, retention: { days: 1, maxBytes: 1024 * 1024 } },
@@ -67,8 +68,8 @@ async function supervised(instanceId: string, launch?: (directory: string) => { 
 }
 
 /** Every test acts only once the runtime is answering for itself. */
-async function whenHealthy(url: string): Promise<void> {
-  while (!(await fetch(`${url}/health`)).ok) await delay(20);
+async function whenHealthy(url: string, bearerToken?: string): Promise<void> {
+  while (!(await fetch(`${url}/health`, { headers: bearerToken ? { authorization: `Bearer ${bearerToken}` } : undefined })).ok) await delay(20);
 }
 
 /**
@@ -118,11 +119,7 @@ test(
     await delay(1000);
 
     assert.equal((await fetch(`${url}/health`)).status, 200);
-    const diagnostics = await (await fetch(`${url}/diagnostics/runtime`)).json();
-    assert.ok(
-      diagnostics.heartbeatAgeMs < 1000,
-      "Fresh child heartbeats must resume after the supervisor can observe them.",
-    );
+    assert.equal((await fetch(`${url}/diagnostics/runtime`)).status, 404, "Runtime diagnostics must not be exposed publicly.");
   },
 );
 
@@ -175,9 +172,6 @@ concurrentTests({
     await whenHealthy(url);
     assert.equal(await (await fetch(`${url}/background`)).text(), "accepted");
     await delay(350);
-    const diagnostics = await (await fetch(`${url}/diagnostics/runtime`)).json();
-    assert.equal(diagnostics.activity.active[0].owner.requestId, 812);
-    assert.ok(diagnostics.heartbeat.memory.rss > 0);
 
     // Outlast the fixture's wedge, whose history has by then aged out; the
     // health probe below waits on the wedged runtime until the supervisor
@@ -244,4 +238,16 @@ test("a runtime launch failure stays observable and can be closed", { timeout: 5
   assert.match(body, /RUNTIME_EXITED/);
 
   await Promise.all([supervisor.close(), supervisor.close()]);
+});
+
+
+test("remote bearer authentication protects health and MCP and diagnostics stay closed", { timeout: 10000 }, async () => {
+  const token = "test-secret-value";
+  await using run = await supervised("bearer-auth", undefined, token);
+  const { url } = run;
+  await whenHealthy(url, token);
+  assert.equal((await fetch(`${url}/health`)).status, 401);
+  assert.equal((await fetch(`${url}/health`, { headers: { authorization: `Bearer ${token}` } })).status, 200);
+  assert.equal((await fetch(`${url}/diagnostics/runtime`, { headers: { authorization: `Bearer ${token}` } })).status, 404);
+  assert.equal((await fetch(`${url}/mcp`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) })).status, 401);
 });
