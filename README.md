@@ -49,6 +49,20 @@ bun install
 bun src/server/host.ts --minecraft-host 127.0.0.1 --minecraft-port 25565 --username MineAI --version 1.21.4
 ```
 
+### Remote Enzonic deployment
+
+The public host binds to `0.0.0.0` by default. Set the listening port with
+`--listen-port`; the Enzonic start script should pass the port assigned by the
+hosting panel. Remote startup requires `MINE_AI_MCP_BEARER_TOKEN` to be set to
+a private secret. Copy `.env.example` as a reference only: replace the
+placeholder outside the repository and do not commit the real token.
+
+The public MCP endpoint is `https://wrw3rk.enzonic.dev/mcp`. The host accepts
+that hostname and origin, requires `Authorization: Bearer <token>` on requests,
+and does not expose `/diagnostics/runtime`. Keep TLS enabled at the Enzonic
+reverse proxy. The Minecraft server address is configured separately with
+`--minecraft-host`; it is not restricted to the MCP domain.
+
 Complete documentation lives in
 [docs/mcp/README.md](docs/mcp/README.md).
 
