@@ -28,6 +28,7 @@ export interface MinecraftMcpHttpApplicationOptions {
   health?(): unknown;
   host?: string;
   log?(message: string): void;
+  allowedOrigins?: readonly string[];
 }
 
 /**
@@ -49,7 +50,7 @@ export function createMinecraftMcpHttpApplication(
     );
   }
 
-  const app = createMcpExpressApp({ host });
+  const app = createMcpExpressApp({ host, allowedHosts: ["127.0.0.1", "localhost", "[::1]", "wrw3rk.enzonic.dev"] });
   const transports = new Map<string, TransportRecord>();
   const log = options.log || (() => undefined);
   const clientIdleTimeoutMs = Math.max(
@@ -75,7 +76,7 @@ export function createMinecraftMcpHttpApplication(
     }
     try {
       const hostname = new URL(origin).hostname;
-      if (["127.0.0.1", "localhost", "::1", "[::1]"].includes(hostname)) {
+      if (["127.0.0.1", "localhost", "::1", "[::1]", ...(options.allowedOrigins ?? ["wrw3rk.enzonic.dev"])].includes(hostname)) {
         next();
         return;
       }
@@ -83,7 +84,7 @@ export function createMinecraftMcpHttpApplication(
       // The invalid origin is rejected below.
     }
     response.status(403).json({
-      error: "Minecraft MCP accepts requests only from localhost origins.",
+      error: "Origin is not allowed.",
     });
   });
 
